@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Smart Waste Management — Dashboard</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"/>
+<script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+<style>
+:root{
+  --dk:#0A1F14; --pr:#145A32; --ac:#27AE60; --br:#2ECC71;
+  --bg:#F0F9F4; --wh:#FFFFFF; --tx:#1C2B22; --mt:#6B8F71;
+  --rd:#C0392B; --or:#E67E22; --bl:#1A5276; --tl:#0E6655; --pu:#6C3483;
+  --bd:#A9DFBF;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);font-family:'Segoe UI',sans-serif;color:var(--tx);display:flex}
+
+/* ── Sidebar ─── */
+.sidebar{
+  width:220px;min-height:100vh;background:var(--dk);
+  display:flex;flex-direction:column;position:fixed;top:0;left:0;z-index:200
+}
+.sb-brand{padding:18px 16px 14px;border-bottom:1px solid #1e5c38}
+.sb-brand h2{color:var(--br);font-size:15px;font-weight:700}
+.sb-brand p{color:#7daf8a;font-size:11px;margin-top:2px}
+.sb-nav{padding:10px 0;flex:1}
+.nav-link{
+  display:flex;align-items:center;gap:10px;padding:11px 20px;
+  color:#aaccaa;font-size:13px;cursor:pointer;text-decoration:none;transition:.15s
+}
+.nav-link:hover,.nav-link.active{background:var(--pr);color:#fff}
+.nav-link .ic{font-size:16px;width:20px;text-align:center}
+.sb-foot{padding:12px 16px;font-size:10px;color:#4a6741}
+
+/* ── Main ─── */
+.main{margin-left:220px;flex:1;min-height:100vh}
+.topbar{
+  background:var(--wh);border-bottom:3px solid var(--ac);
+  padding:13px 22px;display:flex;align-items:center;
+  justify-content:space-between;position:sticky;top:0;z-index:100
+}
+.topbar h1{font-size:17px;font-weight:700;color:var(--pr)}
+.tbar-r{display:flex;align-items:center;gap:14px}
+.live-dot{
+  width:9px;height:9px;border-radius:50%;
+  background:var(--br);animation:pulse 1.6s infinite;display:inline-block
+}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(1.5)}}
+.live-lbl{font-size:11px;color:var(--ac);font-weight:700}
+#ts{font-size:11px;color:var(--mt)}
+.btn-g{
+  background:var(--ac);color:#fff;border:none;border-radius:6px;
+  padding:6px 13px;font-size:12px;font-weight:600;cursor:pointer;transition:.15s
+}
+.btn-g:hover{background:var(--pr)}
+.btn-sm{padding:4px 10px;font-size:11px}
+
+/* ── KPI cards ─── */
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:18px 22px 0}
+.kpi{
+  background:var(--wh);border-radius:10px;padding:16px 18px;
+  border-left:5px solid var(--ac);box-shadow:0 2px 8px rgba(0,0,0,.06)
+}
+.kpi.red {border-left-color:var(--rd)}
+.kpi.or  {border-left-color:var(--or)}
+.kpi.bl  {border-left-color:var(--bl)}
+.kpi-lbl{font-size:10px;color:var(--mt);font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+.kpi-val{font-size:30px;font-weight:900;color:var(--pr);margin:3px 0}
+.kpi.red .kpi-val{color:var(--rd)} .kpi.or .kpi-val{color:var(--or)} .kpi.bl .kpi-val{color:var(--bl)}
+.kpi-sub{font-size:10px;color:var(--mt)}
+
+/* ── Content ─── */
+.grid2{display:grid;gap:14px;padding:14px 22px}
+.g2c{grid-template-columns:1.5fr 1fr}
+.g2e{grid-template-columns:1fr 1fr}
+.card{background:var(--wh);border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.06);overflow:hidden}
+.ch{
+  background:var(--pr);color:#fff;padding:10px 15px;
+  font-size:12.5px;font-weight:700;display:flex;align-items:center;justify-content:space-between
+}
+.ch.rd{background:var(--rd)} .ch.or{background:var(--or)}
+.ch.bl{background:var(--bl)} .ch.tl{background:var(--tl)} .ch.pu{background:var(--pu)}
+.cb{padding:14px}
+
+/* ── Map ─── */
+#map{height:320px;width:100%}
+#rmap{height:360px;width:100%}
+
+/* ── Table ─── */
+.btbl{width:100%;border-collapse:collapse;font-size:12px}
+.btbl th{background:#f0f9f4;padding:8px 10px;text-align:left;font-weight:700;color:var(--mt);border-bottom:2px solid #d5ecd9}
+.btbl td{padding:7px 10px;border-bottom:1px solid #eafaf1;vertical-align:middle}
+.btbl tr:hover{background:#f8fff9}
+.bar-wrap{background:#e8f5ed;border-radius:4px;height:13px;width:90px;overflow:hidden;display:inline-block}
+.bar{height:100%;border-radius:4px;transition:width .4s}
+.b-ok  {background:#d4efdf;color:#1e8449;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700}
+.b-war {background:#fdebd0;color:#d35400;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700}
+.b-crit{background:#fadbd8;color:#c0392b;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700}
+
+/* ── Alert list ─── */
+.al-item{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px solid #eafaf1}
+.al-dot{width:9px;height:9px;border-radius:50%;background:var(--rd);margin-top:4px;flex-shrink:0}
+.al-dot.w{background:var(--or)}
+.al-msg{font-size:12px;color:var(--tx)}
+.al-time{font-size:10px;color:var(--mt)}
+
+/* ── Route steps ─── */
+.rs{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #eafaf1;font-size:12px}
+.rn{width:24px;height:24px;border-radius:50%;background:var(--pr);color:#fff;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0}
+.rn.dp{background:var(--ac)}
+
+/* ── Stats table ─── */
+.stbl{width:100%;font-size:13px}
+.stbl tr td:first-child{padding:7px 0;color:var(--mt)}
+.stbl tr td:last-child{font-weight:700;text-align:right;padding:7px 0}
+
+/* ── Toast ─── */
+#toasts{position:fixed;bottom:18px;right:18px;display:flex;flex-direction:column;gap:7px;z-index:9999}
+.toast{
+  background:var(--dk);color:#fff;padding:11px 15px;border-radius:8px;
+  font-size:12.5px;border-left:4px solid var(--ac);max-width:290px;
+  animation:slidein .3s ease
+}
+.toast.err{border-left-color:var(--rd)}
+@keyframes slidein{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
+
+canvas{max-height:210px}
+
+/* ── Prediction table ─── */
+.ptbl{width:100%;border-collapse:collapse;font-size:12px}
+.ptbl th{background:#f0f9f4;padding:7px 8px;text-align:left;font-weight:700;color:var(--mt);border-bottom:2px solid #d5ecd9}
+.ptbl td{padding:6px 8px;border-bottom:1px solid #eafaf1}
+
+section{display:none}
+section.active{display:block}
+
+@media(max-width:860px){
+  .sidebar{width:55px} .sb-brand h2,.sb-brand p,.nav-link span{display:none}
+  .main{margin-left:55px} .kpi-row{grid-template-columns:repeat(2,1fr)}
+  .g2c,.g2e{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- ════ SIDEBAR ════ -->
+<aside class="sidebar">
+  <div class="sb-brand">
+    <h2>♻ SmartWaste</h2>
+    <!-- <p>AI + IoT System</p> -->
+  </div>
+  <nav class="sb-nav">
+    <a class="nav-link active" onclick="show('dashboard',this)"><span class="ic">📊</span><span>Dashboard</span></a>
+    <a class="nav-link"        onclick="show('bins',this)">     <span class="ic">🗑</span><span>Bins</span></a>
+    <a class="nav-link"        onclick="show('route',this)">    <span class="ic">🗺</span><span>Route</span></a>
+    <a class="nav-link"        onclick="show('alerts',this)">   <span class="ic">🔔</span><span>Alerts</span></a>
+    <a class="nav-link"        onclick="show('analytics',this)"><span class="ic">📈</span><span>Analytics</span></a>
+  </nav>
+  <div class="sb-foot">v1.0 · Smart City</div>
+</aside>
+
+<!-- ════ MAIN ════ -->
+<main class="main">
+  <div class="topbar">
+    <h1 id="ptitle">📊 Live Dashboard</h1>
+    <div class="tbar-r">
+      <span class="live-dot"></span>
+      <span class="live-lbl">LIVE</span>
+      <span id="ts">—</span>
+      <button class="btn-g btn-sm" onclick="simulate()">▶ Simulate</button>
+      <button class="btn-g btn-sm" onclick="refresh()">↺ Refresh</button>
+    </div>
+  </div>
+
+  <!-- ─── DASHBOARD ─── -->
+  <section id="s-dashboard" class="active">
+    <div class="kpi-row">
+      <div class="kpi">   <div class="kpi-lbl">Total Bins</div>   <div class="kpi-val" id="k-total">—</div>  <div class="kpi-sub">Active sensors</div></div>
+      <div class="kpi red"><div class="kpi-lbl">Critical</div>    <div class="kpi-val" id="k-crit">—</div>   <div class="kpi-sub">≥ 80% fill</div></div>
+      <div class="kpi or"> <div class="kpi-lbl">Active Alerts</div><div class="kpi-val" id="k-alrt">—</div>  <div class="kpi-sub">Unresolved</div></div>
+      <div class="kpi bl"> <div class="kpi-lbl">Avg Fill</div>    <div class="kpi-val" id="k-avg">—</div>   <div class="kpi-sub">All bins</div></div>
+    </div>
+    <div class="grid2 g2c" style="margin-top:14px">
+      <div class="card">
+        <div class="ch">🗺 Live Bin Map <span style="font-size:10px;font-weight:400">🟢OK 🟡Warning 🔴Critical</span></div>
+        <div id="map"></div>
+      </div>
+      <div class="card">
+        <div class="ch rd">🔔 Active Alerts <button class="btn-g btn-sm" onclick="loadAlerts()">↺</button></div>
+        <div class="cb" id="al-box" style="max-height:320px;overflow-y:auto"><p style="color:var(--mt);font-size:12px">Loading…</p></div>
+      </div>
+    </div>
+    <div class="grid2 g2e" style="margin-top:0">
+      <div class="card">
+        <div class="ch tl">📊 Fill Levels — All Bins</div>
+        <div class="cb"><canvas id="c-fill"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="ch bl">📈 Fill History
+          <select id="hsel" class="btn-g btn-sm" onchange="loadHistory(this.value)" style="background:#1a5276;border:none;cursor:pointer"></select>
+        </div>
+        <div class="cb"><canvas id="c-hist"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── BINS ─── -->
+  <section id="s-bins" style="padding:18px 22px">
+    <div class="card">
+      <div class="ch">🗑 All Bins — Real-Time Status <button class="btn-g btn-sm" onclick="loadBins()">↺</button></div>
+      <div style="overflow-x:auto">
+        <table class="btbl">
+          <thead><tr><th>Bin ID</th><th>Location</th><th>Fill %</th><th>Level</th><th>Status</th><th>Overflow ETA</th><th>Last Seen</th><th>Action</th></tr></thead>
+          <tbody id="btbody"><tr><td colspan="8" style="text-align:center;padding:20px;color:var(--mt)">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── ROUTE ─── -->
+  <section id="s-route" style="padding:18px 22px">
+    <div class="grid2 g2c">
+      <div class="card">
+        <div class="ch pu">🗺 Optimised Collection Route <button class="btn-g btn-sm" onclick="loadRoute()">Calculate</button></div>
+        <div id="rmap"></div>
+      </div>
+      <div class="card">
+        <div class="ch">📋 Route Steps</div>
+        <div class="cb" id="rsteps" style="max-height:360px;overflow-y:auto">
+          <p style="color:var(--mt);font-size:12px">Click "Calculate" to optimise the truck route for all critical bins.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── ALERTS ─── -->
+  <section id="s-alerts" style="padding:18px 22px">
+    <div class="card">
+      <div class="ch rd">🔔 All Alerts <button class="btn-g btn-sm" onclick="loadAlertsPage()">↺</button></div>
+      <div class="cb" id="al-page">Loading…</div>
+    </div>
+  </section>
+
+  <!-- ─── ANALYTICS ─── -->
+  <section id="s-analytics" style="padding:18px 22px">
+    <div class="grid2 g2e">
+      <div class="card">
+        <div class="ch bl">📈 Fill Trend (7 days) — All Bins</div>
+        <div class="cb"><canvas id="c-trend"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="ch or">🤖 ML Predictions — Overflow Risk</div>
+        <div class="cb" id="pred-tbl">Loading…</div>
+      </div>
+    </div>
+    <div class="grid2 g2e" style="margin-top:0">
+      <div class="card">
+        <div class="ch tl">📋 System Statistics</div>
+        <div class="cb" id="sys-stats">Loading…</div>
+      </div>
+      <div class="card">
+        <div class="ch">📦 Recent Collections</div>
+        <div class="cb" id="col-log">No collection logs yet.</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="toasts"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+// ════════════════════════════════════════════
+//  Smart Waste Dashboard  —  JavaScript v1.0
+// ════════════════════════════════════════════
+
+const io = window.io;
+const socket = io();
+let map=null, rmap=null, rmapInit=false;
+let cFill=null, cHist=null, cTrend=null;
+let markers={};
+
+// ── WebSocket ────────────────────────────────
+socket.on('bin_update', d=>{
+  toast(`📡 ${d.bin_id}: ${d.fill_pct}%${d.alert?' ⚠ ALERT!':''}`, d.alert?'err':'');
+  refresh();
+});
+socket.on('simulation_update', ()=>refresh());
+
+// ── Navigation ───────────────────────────────
+const TITLES={dashboard:'📊 Live Dashboard',bins:'🗑 Bin Status',
+              route:'🗺 Route Optimizer',alerts:'🔔 Alerts',analytics:'📈 Analytics'};
+function show(name, el){
+  document.querySelectorAll('section').forEach(s=>s.classList.remove('active'));
+  document.getElementById('s-'+name).classList.add('active');
+  document.querySelectorAll('.nav-link').forEach(a=>a.classList.remove('active'));
+  if(el) el.classList.add('active');
+  document.getElementById('ptitle').textContent = TITLES[name]||name;
+  if(name==='route')     initRmap();
+  if(name==='alerts')    loadAlertsPage();
+  if(name==='analytics') loadAnalytics();
+}
+
+// ── Main refresh ─────────────────────────────
+async function refresh(){
+  await Promise.all([loadKPIs(), loadBins(), loadAlerts()]);
+  document.getElementById('ts').textContent='Updated '+new Date().toLocaleTimeString();
+}
+
+// ── KPIs ─────────────────────────────────────
+async function loadKPIs(){
+  const d=await get('/api/stats'); if(!d) return;
+  setTxt('k-total', d.total_bins);
+  setTxt('k-crit',  d.critical_bins);
+  setTxt('k-alrt',  d.active_alerts);
+  setTxt('k-avg',   d.avg_fill_pct+'%');
+}
+
+// ── Bins ─────────────────────────────────────
+async function loadBins(){
+  const d=await get('/api/bins'); if(!d) return;
+  renderMap(d.bins);
+  renderBinTable(d.bins);
+  renderFillChart(d.bins);
+  populateHSel(d.bins);
+}
+
+function renderMap(bins){
+  if(!map){
+    map=L.map('map').setView([24.95423, 86.18289],13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+      {attribution:'© OpenStreetMap'}).addTo(map);
+  }
+  Object.values(markers).forEach(m=>map.removeLayer(m)); markers={};
+  bins.forEach(b=>{
+    const col=b.status==='CRITICAL'?'#C0392B':b.status==='WARNING'?'#E67E22':'#27AE60';
+    const icon=L.divIcon({
+      html:`<div style="background:${col};color:#fff;border-radius:50%;width:32px;height:32px;
+            display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;
+            border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3)">${b.fill_pct}%</div>`,
+      className:'',iconSize:[32,32],iconAnchor:[16,16]
+    });
+    markers[b.bin_id]=L.marker([b.lat,b.lon],{icon})
+      .bindPopup(`<b>${b.bin_id}</b><br>📍 ${b.location}<br>Fill: <b>${b.fill_pct}%</b><br>Status: <b>${b.status}</b>`)
+      .addTo(map);
+  });
+}
+
+function renderBinTable(bins){
+  const tb=document.getElementById('btbody'); if(!tb) return;
+  tb.innerHTML=bins.map(b=>{
+    const p=b.fill_pct||0;
+    const bc=p>=80?'#C0392B':p>=56?'#E67E22':'#27AE60';
+    const badge=b.status==='CRITICAL'?`<span class="b-crit">CRITICAL</span>`:
+                b.status==='WARNING' ?`<span class="b-war">WARNING</span>`:
+                                       `<span class="b-ok">OK</span>`;
+    return `<tr>
+      <td><b>${b.bin_id}</b></td>
+      <td>${b.location}</td>
+      <td><b>${p}%</b></td>
+      <td><div class="bar-wrap"><div class="bar" style="width:${p}%;background:${bc}"></div></div></td>
+      <td>${badge}</td>
+      <td id="eta-${b.bin_id}" style="font-size:11px;color:var(--mt)">—</td>
+      <td style="font-size:11px;color:var(--mt)">${b.last_seen?new Date(b.last_seen).toLocaleTimeString():'—'}</td>
+      <td><button class="btn-g btn-sm" onclick="collectBin('${b.bin_id}')">Collect</button></td>
+    </tr>`;
+  }).join('');
+  // Load ETAs async
+  bins.forEach(b=>loadETA(b.bin_id));
+}
+
+async function loadETA(bid){
+  const d=await get(`/api/predict/${bid}`); if(!d) return;
+  const p=d.prediction||{};
+  const el=document.getElementById(`eta-${bid}`); if(!el) return;
+  el.textContent=p.hours_to_overflow?p.hours_to_overflow+'h':'—';
+  if(p.will_overflow_2h) el.style.color='var(--rd)';
+}
+
+async function collectBin(bid){
+  const res=await fetch('/api/collect',{method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({bin_ids:[bid],driver:'Dashboard'})});
+  if(res.ok){toast(`✅ ${bid} marked collected`);refresh();}
+}
+
+function renderFillChart(bins){
+  const labels=bins.map(b=>b.bin_id);
+  const vals  =bins.map(b=>b.fill_pct||0);
+  const cols  =vals.map(v=>v>=80?'#C0392B':v>=56?'#E67E22':'#27AE60');
+  if(cFill) cFill.destroy();
+  const ctx=document.getElementById('c-fill'); if(!ctx) return;
+  cFill=new Chart(ctx,{
+    type:'bar',
+    data:{labels,datasets:[{label:'Fill %',data:vals,backgroundColor:cols,borderRadius:6}]},
+    options:{responsive:true,plugins:{legend:{display:false}},
+      scales:{y:{min:0,max:100,ticks:{callback:v=>v+'%'},grid:{color:'#EAFAF1'}},
+              x:{grid:{display:false}}}}
+  });
+}
+
+function populateHSel(bins){
+  const s=document.getElementById('hsel'); if(!s) return;
+  s.innerHTML=bins.map(b=>`<option value="${b.bin_id}">${b.bin_id}</option>`).join('');
+  if(bins.length) loadHistory(bins[0].bin_id);
+}
+
+async function loadHistory(bid){
+  const d=await get(`/api/bin/${bid}/history?days=1`); if(!d) return;
+  const rr=d.readings||[];
+  const labels=rr.map(r=>new Date(r.timestamp).toLocaleTimeString());
+  const vals  =rr.map(r=>r.fill_pct);
+  if(cHist) cHist.destroy();
+  const ctx=document.getElementById('c-hist'); if(!ctx) return;
+  cHist=new Chart(ctx,{
+    type:'line',
+    data:{labels,datasets:[{label:bid+' Fill %',data:vals,borderColor:'#27AE60',
+      backgroundColor:'rgba(39,174,96,.1)',tension:.4,fill:true,pointRadius:3}]},
+    options:{responsive:true,plugins:{legend:{display:false}},
+      scales:{y:{min:0,max:100,ticks:{callback:v=>v+'%'},grid:{color:'#EAFAF1'}},
+              x:{ticks:{maxTicksLimit:8},grid:{display:false}}}}
+  });
+}
+
+// ── Alerts ───────────────────────────────────
+async function loadAlerts(){
+  const d=await get('/api/alerts'); if(!d) return;
+  const el=document.getElementById('al-box'); if(!el) return;
+  el.innerHTML=renderAlertList(d.alerts,'al-box');
+}
+
+async function loadAlertsPage(){
+  const d=await get('/api/alerts'); if(!d) return;
+  const el=document.getElementById('al-page'); if(!el) return;
+  el.innerHTML=d.alerts.length?renderAlertList(d.alerts,'page')
+    :`<p style="color:var(--mt);text-align:center;padding:20px">No active alerts ✅</p>`;
+}
+
+function renderAlertList(alerts){
+  if(!alerts.length) return `<p style="color:var(--mt);font-size:12px;padding:10px 0;text-align:center">No active alerts ✅</p>`;
+  return alerts.map(a=>`
+    <div class="al-item">
+      <div class="al-dot ${a.fill_pct<90?'w':''}"></div>
+      <div>
+        <div class="al-msg"><b>${a.bin_id}</b> — ${a.message}</div>
+        <div class="al-time">${new Date(a.created_at).toLocaleString()}
+          <button onclick="resolveAlert(${a.id})" class="btn-g btn-sm" style="margin-left:8px">Resolve</button>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+async function resolveAlert(id){
+  await fetch(`/api/alert/${id}/resolve`,{method:'POST'});
+  toast('✅ Alert resolved'); refresh();
+}
+
+// ── Route ────────────────────────────────────
+function initRmap(){
+  if(rmapInit) return;
+  rmap=L.map('rmap').setView([24.95423, 86.18289],13);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+    {attribution:'© OpenStreetMap'}).addTo(rmap);
+  rmapInit=true;
+}
+
+async function loadRoute(){
+  const el=document.getElementById('rsteps');
+  el.innerHTML='<p style="color:var(--mt)">Calculating optimal route…</p>';
+  const d=await get('/api/route'); if(!d) return;
+
+  if(!d.route||!d.route.length){
+    el.innerHTML=`<p style="color:var(--mt)">No critical bins found — click Simulate to add data.</p>`;
+    return;
+  }
+
+  if(rmap){
+    rmap.eachLayer(l=>{if(l instanceof L.Marker||l instanceof L.Polyline)rmap.removeLayer(l)});
+    const ll=d.route.map(r=>[r.lat,r.lon]);
+    L.polyline(ll,{color:'#27AE60',weight:4,dashArray:'10,7'}).addTo(rmap);
+    d.route.forEach((r,i)=>{
+      const icon=L.divIcon({
+        html:`<div style="background:${i===0?'#27AE60':'#C0392B'};color:#fff;border-radius:50%;
+              width:28px;height:28px;display:flex;align-items:center;justify-content:center;
+              font-size:11px;font-weight:700;border:2px solid #fff">${i+1}</div>`,
+        className:'',iconSize:[28,28],iconAnchor:[14,14]
+      });
+      L.marker([r.lat,r.lon],{icon})
+       .bindPopup(`<b>${r.bin_id}</b><br>${r.location}<br>Fill: ${r.fill_pct}%`)
+       .addTo(rmap);
+    });
+  }
+
+  el.innerHTML=`
+    <div style="padding:8px 0;font-size:12px;color:var(--mt);font-weight:700">
+      📦 ${d.total_bins} bins &nbsp;·&nbsp; 📏 ${d.distance_km} km &nbsp;·&nbsp; ${d.algorithm}
+    </div>
+    ${d.route.map((r,i)=>`
+      <div class="rs">
+        <div class="rn ${i===0?'dp':''}">${i+1}</div>
+        <div>
+          <b>${r.bin_id}</b> — ${r.location}<br>
+          <span style="font-size:11px;color:var(--mt)">Fill: ${r.fill_pct}%</span>
+        </div>
+      </div>`).join('')}
+  `;
+}
+
+// ── Analytics ────────────────────────────────
+async function loadAnalytics(){
+  await Promise.all([loadSysStats(), loadPredictions()]);
+}
+
+async function loadSysStats(){
+  const d=await get('/api/stats'); if(!d) return;
+  const el=document.getElementById('sys-stats'); if(!el) return;
+  el.innerHTML=`<table class="stbl">${[
+    ['Total Bins',d.total_bins],['Critical',d.critical_bins],
+    ['Active Alerts',d.active_alerts],['Avg Fill',d.avg_fill_pct+'%'],
+    ['Total Readings',d.total_readings],['Collections Today',d.collections_today]
+  ].map(([k,v])=>`<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table>`;
+}
+
+async function loadPredictions(){
+  const bd=await get('/api/bins'); if(!bd) return;
+  const el=document.getElementById('pred-tbl'); if(!el) return;
+  const rows=await Promise.all(bd.bins.map(async b=>{
+    const d=await get(`/api/predict/${b.bin_id}`);
+    const p=(d&&d.prediction)||{};
+    return `<tr>
+      <td><b>${b.bin_id}</b></td>
+      <td>${p.current_fill??'—'}%</td>
+      <td>${p.predicted_2h??'—'}%</td>
+      <td>${p.hours_to_overflow?p.hours_to_overflow+'h':'—'}</td>
+      <td>${p.will_overflow_2h?`<span class="b-crit">SOON</span>`:`<span class="b-ok">OK</span>`}</td>
+    </tr>`;
+  }));
+  el.innerHTML=`<table class="ptbl">
+    <thead><tr>${['Bin','Now','2h Pred','Overflow','Risk'].map(h=>`<th>${h}</th>`).join('')}</tr></thead>
+    <tbody>${rows.join('')}</tbody>
+  </table>`;
+}
+
+// ── Simulate ─────────────────────────────────
+async function simulate(){
+  toast('🔄 Simulating readings…');
+  const r=await fetch('/api/simulate',{method:'POST'});
+  if(r.ok){toast('✅ Simulation done');refresh();}
+  else toast('❌ Failed','err');
+}
+
+// ── Helpers ──────────────────────────────────
+async function get(url){
+  try{const r=await fetch(url);return r.ok?r.json():null;}
+  catch{return null;}
+}
+function setTxt(id,v){const e=document.getElementById(id);if(e)e.textContent=v}
+function toast(msg,type=''){
+  const c=document.getElementById('toasts');
+  const t=document.createElement('div');
+  t.className='toast '+(type==='err'?'err':'');
+  t.textContent=msg; c.appendChild(t);
+  setTimeout(()=>t.remove(),4000);
+}
+
+// ── Init ─────────────────────────────────────
+window.addEventListener('load',()=>{refresh();setInterval(refresh,30000)});
+</script>
+</body>
+</html>

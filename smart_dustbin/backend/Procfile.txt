@@ -1,0 +1,98 @@
+Last login: Fri May 22 12:02:18 on ttys000
+sonmani@Jhas-MacBook-Air ~ % cd/path/to/final_project/backend touch Procfile
+zsh: no such file or directory: cd/path/to/final_project/backend
+sonmani@Jhas-MacBook-Air ~ % open -e Procfile
+The file /Users/sonmani/Procfile does not exist.
+sonmani@Jhas-MacBook-Air ~ % nano Procfile
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  UW PICO 5.09                         File: Procfile                         Modified  
+
+web: gunicorn -k eventlet -w 1 app:app
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+^G Get Help   ^O WriteOut   ^R Read File  ^Y Prev Pg    ^K Cut Text   ^C Cur Pos    
+^X Exit       ^J Justify    ^W Where is   ^V Next Pg    ^U UnCut Text ^T To Spell   
